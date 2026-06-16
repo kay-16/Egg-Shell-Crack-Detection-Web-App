@@ -11,13 +11,16 @@ from src.visualize_lms import visualize_npy_spectrogram
 from src.hardware_control import trigger_hardware
 
 MODEL_PATHS = {
-    "efficientnet_b0_audio_spec" : "models/efficientnet_b0_audio_spec_best_model.pth",
-    "mobilenet_v3_audio" : "models/mobilenet_v3_audio_best_model.pth",
-    "regnet_y_800mf_audio_spec" : "models/regnet_y_800mf_audio_spec_best_model.pth",
-    "regnet_y_800mf_spec" : "models/regnet_y_800mf_spec_best_model.pth",
-    "shufflenet_v2_audio_spec" : "models/shufflenet_v2_audio_spec_best_model.pth",
-    "shufflenet_v2_spec" : "models/shufflenet_v2_spec_best_model.pth"
+    "regnet_y_800mf_hybrid" : "models/regnet_y_800mf_hybrid_best_model.pth",
+    "regnet_y_800mf_all" : "models/regnet_y_800mf_all_best_model.pth",
+    "regnet_y_800mf_audio": "models/regnet_y_800mf_audio_best_model",
+    "shufflenet_v2_no" : "models/shufflenet_v2_no_best_model.pth",
+    "shufflenet_v2_audio": "models/shufflenet_v2_audio_best_model",
 }
+
+# "shufflenet_v2_audio_spec" : "models/shufflenet_v2_audio_spec_best_model.pth",
+# "efficientnet_b0_audio_spec" : "models/efficientnet_b0_audio_spec_best_model.pth",
+# "mobilenet_v3_audio" : "models/mobilenet_v3_audio_best_model.pth",
 
 # Removes some audio upload elements (UI-related)
 st.markdown("""
@@ -185,12 +188,11 @@ if "classification_result" not in st.session_state:
             st.write("**Please select a model:**")
             model_selected_btn = st.radio(
                 "Model Selection",
-                ["efficientnet_b0_audio_spec", 
-                "mobilenet_v3_audio", 
-                "regnet_y_800mf_audio_spec", 
-                "regnet_y_800mf_spec", 
-                "shufflenet_v2_audio_spec", 
-                "shufflenet_v2_spec"],
+                ["regnet_y_800mf_hybrid", 
+                "regnet_y_800mf_all", 
+                "regnet_y_800mf_audio",
+                "shufflenet_v2_no",
+                "shufflenet_v2_audio"],
                 index=None
             )
 
