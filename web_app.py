@@ -137,7 +137,7 @@ if on_multiple_mode:
 
 if "classification_result" not in st.session_state:
 
-     with st.container(border=True, width=680, height=430):
+     with st.container(border=True, width=680, height=500):
         st.write("CNN-based EggCrack Detection")
         col_left, col_right = st.columns([3,2])
 
@@ -218,15 +218,19 @@ if "classification_result" not in st.session_state:
                 models_selected = [model_selected_btn] if model_selected_btn else []
 
 
-
-            # DETECT BUTTON
-            detect_button = st.button(
-                "Detect Cracks", 
-                key="detect_action"
+            hardware_btn = st.button(
+                "Tap",
+                key="auto_hardware_action"
             )
 
+            # DETECT BUTTON
+            # detect_button = st.button(
+            #     "Detect Cracks", 
+            #     key="detect_action"
+            # )
+
             # Check if button was clicked
-            if detect_button: 
+            if hardware_btn: 
                 # if no file upload
                 if not audio_file:
                     st.warning("Choose an audio file to detect", icon="⚠️")
