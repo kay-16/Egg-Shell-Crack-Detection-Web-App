@@ -127,6 +127,14 @@ def show_result(res, log_mel):
 # Call to integrate Tailwind
 tw.initialize_tailwind()
 
+# SWITCH MODE FEATURE 
+on_multiple_mode = st.toggle("Switch to Multiple Mode")
+
+if on_multiple_mode:
+    st.info("Multiple mode activated. Select at least 1 model.")
+
+
+
 if "classification_result" not in st.session_state:
 
      with st.container(border=True, width=680, height=430):
@@ -168,31 +176,48 @@ if "classification_result" not in st.session_state:
         # RIGHT SIDE OF THE CONTAINER (radio buttons, detect button)
         with col_right:
 
-            st.write("**Choose one or more models:**")
-            
-            # Create an empty list to store the user's checked choices
-            models_selected = []
-            
-            # Wrap the checkboxes in a container to keep the spacing neat
-            with st.container():
-                options = [
+            options = [
                     "regnet_y_800mf_hybrid", 
                     "regnet_y_800mf_all", 
                     "regnet_y_800mf_audio",
                     "shufflenet_v2_no",
                     "shufflenet_v2_audio"
-                ]
+            ]
+
+            # SWITCH TO MULTIPLE MODE LOGIC
+            if on_multiple_mode:
+                st.write("**Choose one or more models:**")
                 
-                for option in options:
-                    # If checked, add the model name to our selection list
-                    # Setting the first one to True by default so the list isn't empty
-                    is_checked = st.checkbox(
-                        option, 
-                        value=(option == "regnet_y_800mf_hybrid"),
-                        key=f"chk_{option}"
-                    )
-                    if is_checked:
-                        models_selected.append(option)
+                # Create an empty list to store the user's checked choices
+                models_selected = []
+                
+                # Wrap the checkboxes in a container to keep the spacing neat
+                with st.container():
+                    for option in options:
+                        # If checked, add the model name to our selection list
+                        # Setting the first one to True by default so the list isn't empty
+                        is_checked = st.checkbox(
+                            option, 
+                            value=(option == "regnet_y_800mf_hybrid"),
+                            key=f"chk_{option}"
+                        )
+                        if is_checked:
+                            models_selected.append(option)
+
+            # IF SWITCH NOT CLICKED, ORIGINAL MODE IS ON
+            else:
+                st.write("**Please select a model:**")
+
+                model_selected_btn = st.radio(
+                    "Model Selection",
+                    options,
+                    index=None
+                )
+
+                # If user picks a model, put in the list, otherwise list is empty
+                models_selected = [model_selected_btn] if model_selected_btn else []
+
+
 
             # DETECT BUTTON
             detect_button = st.button(
