@@ -134,7 +134,6 @@ if on_multiple_mode:
     st.info("Multiple mode activated. Select at least 1 model.")
 
 
-
 if "classification_result" not in st.session_state:
 
      with st.container(border=True, width=680, height=500):
@@ -184,6 +183,7 @@ if "classification_result" not in st.session_state:
                     "shufflenet_v2_audio"
             ]
 
+        # --- SWITCH MODE 
             # SWITCH TO MULTIPLE MODE LOGIC
             if on_multiple_mode:
                 st.write("**Choose one or more models:**")
@@ -203,6 +203,7 @@ if "classification_result" not in st.session_state:
                         )
                         if is_checked:
                             models_selected.append(option)
+                
 
             # IF SWITCH NOT CLICKED, ORIGINAL MODE IS ON
             else:
@@ -211,7 +212,8 @@ if "classification_result" not in st.session_state:
                 model_selected_btn = st.radio(
                     "Model Selection",
                     options,
-                    index=None
+                    index=None, 
+                    key="single_radio"
                 )
 
                 # If user picks a model, put in the list, otherwise list is empty
