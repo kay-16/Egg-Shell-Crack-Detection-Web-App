@@ -95,19 +95,28 @@ def clear_old_results():
 def show_result(res_dict, log_mel):
     st.write(f"Audio File: {audio_file.name}")
 
+    # --- THE SAFETY CHECK FIX ---
+    # If a plain string arrives (Single Mode legacy call), wrap it in a dict automatically
+    if isinstance(res_dict, str):
+        # We can use a generic label or check session state for the active model name
+        active_model = st.session_state.get("single_radio", "Selected Model")
+        res_dict = {active_model: res_dict}
+
     # Loop through results dictionary to handle both single and multiple mode outputs uniformly
     for model_name, res in res_dict.items():
         # Color based on results
         color = "#FF4B4B" if res == "CRACKED" else "#2ECC71"
         st.markdown(
             f"""
-            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #eee; padding: 8px 0;">
-                <span style="font-weight: bold;">{model_name}:</span>
-                <span style="color: {color}; font-weight: bold;">{res}</span>
+            <div style="text-align: center  ;">
+                <span style="font-weight: bold;">{model_name} result:</span>
+                <h1 style="color: {color}; font-weight: bold;">{res}</span>
             </div>
             """, 
             unsafe_allow_html=True
         )
+    # st.write(res_dict)
+
 
     # Render the Spectrogram inside the popup dialog
     st.write('### Acoustic Signature Analysis')
