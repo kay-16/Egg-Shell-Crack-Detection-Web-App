@@ -93,29 +93,111 @@ def clear_old_results():
 # --- Classification Result
 @st.dialog("Results")
 def show_result(res_dict, log_mel):
-    st.write(f"Audio File: {audio_file.name}")
+    # Check if the user is in multiple mode 
+    is_multiple_mode = st.session_state.get("single_radio") is None or on_multiple_mode
 
-    # --- THE SAFETY CHECK FIX ---
-    # If a plain string arrives (Single Mode legacy call), wrap it in a dict automatically
-    if isinstance(res_dict, str):
-        # We can use a generic label or check session state for the active model name
-        active_model = st.session_state.get("single_radio", "Selected Model")
-        res_dict = {active_model: res_dict}
+    if is_multiple_mode:
+        st.markdown("<h2 style='text-align: center; margin-bottom: 0;'>Multi-model Results</h2>", unsafe_allow_html=True)
+        st.markdown(f"<p style='text-align: center; color: gray;'>Audio File: {audio_file.name}</p>", unsafe_allow_html=True)
+        st.markdown("<h3 style='text-align: center; margin-top: 20px; margin-bottom: 15px;'>Egg Classification:</h3>", unsafe_allow_html=True)
 
-    # Loop through results dictionary to handle both single and multiple mode outputs uniformly
-    for model_name, res in res_dict.items():
-        # Color based on results
-        color = "#FF4B4B" if res == "CRACKED" else "#2ECC71"
-        st.markdown(
-            f"""
-            <div style="text-align: center  ;">
-                <span style="font-weight: bold;">{model_name} result:</span>
-                <h1 style="color: {color}; font-weight: bold;">{res}</span>
-            </div>
-            """, 
-            unsafe_allow_html=True
-        )
-    # st.write(res_dict)
+        possible_models = {
+            "regnet_y_800mf_hybrid": "RegNet Hybrid", 
+            "regnet_y_800mf_all": "RegNet All", 
+            "regnet_y_800mf_audio": "RegNet Audio",
+            "shufflenet_v2_no": "ShuffleNet No-Audio",
+            "shufflenet_v2_audio": "ShuffleNet Audio"
+        }
+
+        cols = st.columns(5)
+
+        for i, model_name in enumerate(possible_models):
+            with cols[i]:
+
+                header_title = possible_models.get(model_name, model_name)
+
+                # 1. Header label for each column
+                st.markdown(
+                        f"""
+                        <div style="background-color: black; color: white; text-align: center; 
+                                padding: 6px 2px; font-size: 11px; font-weight: bold; 
+                                border: 1px solid black; border-bottom: none; min-height: 40px;
+                                display: flex; align-items: center; justify-content: center;">
+                        {header_title}
+                        </div>
+                        """, 
+                        unsafe_allow_html=True
+                    )
+                
+                # 2. Determine result value and color based on chosen model by user
+                if model_name in res_dict:
+                    status_label = res_dict[model_name] # whether CRACKED or UNCRACKED
+
+                    if status_label == "UNCRACKED":
+                        display_label = "UNCRACKED"
+                        text_color = "#2ECC71"
+
+                    else:
+                        display_label = "CRACKED"
+                        text_color = "#FF4B4B"
+                else:
+                    display_label = "Unselected"
+                    text_color = "gray"
+
+                # 3. Render the card cell below the header
+                st.markdown(
+                    f"""
+                    <div style="border: 2px solid black; height: 90px; display: flex; 
+                                align-items: center; justify-content: center; text-align: center;
+                                background-color: white; padding: 4px;">
+                        <span style="color: {text_color}; font-weight: bold; font-size: 13px;">
+                            {display_label}
+                        </span>
+                    </div>
+                    """, 
+                    unsafe_allow_html=True
+                )
+
+
+    # If single mode is chosen/switch is untoggled 
+    else:
+        st.write(f"audio file: {audio_file.name}")
+
+        # --- THE SAFETY CHECK FIX ---
+        # If a plain string arrives (Single Mode legacy call), wrap it in a dict automatically
+        if isinstance(res_dict, str):
+            # We can use a generic label or check session state for the active model name
+            active_model = st.session_state.get("single_radio", "Selected Model")
+            res_dict = {active_model: res_dict}
+
+        model_list = {
+            "regnet_y_800mf_hybrid": "RegNet Hybrid", 
+            "regnet_y_800mf_all": "RegNet All", 
+            "regnet_y_800mf_audio": "RegNet Audio",
+            "shufflenet_v2_no": "ShuffleNet No-Audio",
+            "shufflenet_v2_audio": "ShuffleNet Audio"
+        }
+
+        # Loop through results dictionary to handle both single and multiple mode outputs uniformly
+        for model_name, res in res_dict.items():
+            display_name = model_list.get(model_name, model_name)
+
+            # Color based on results
+            color = "#FF4B4B" if res == "CRACKED" else "#2ECC71"
+            st.markdown(
+                f"""
+                <div style="text-align: center;">
+                    <span style="font-weight: bold;">
+                        {display_name} Result:
+                    </span>
+                    <h1 style="color: {color}; font-weight: bold;">
+                        {res}
+                    </span>
+                </div>
+                """, 
+                unsafe_allow_html=True
+            )
+        # st.write(res_dict)
 
 
     # Render the Spectrogram inside the popup dialog
@@ -291,10 +373,10 @@ if "classification_result" not in st.session_state:
                         time.sleep(3)
                         st.success("Detection Done!")
 
-                        st.session_state.classification_result = prediction_result
+                        st.session_state.classification_result = batch_predictions
 
                         # Pass both variables into the popup dialog
-                        show_result(prediction_result, log_mel)
+                        show_result(batch_predictions, log_mel)
 
 
 
