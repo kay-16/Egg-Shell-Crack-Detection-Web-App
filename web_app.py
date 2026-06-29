@@ -147,15 +147,9 @@ def _run_models_on_audio(audio_input, models_selected: list) -> dict:
 
 @st.dialog("Results")
 def show_result(tap_results: list, models_selected: list):
-    """
-    Parameters
-    ----------
-    tap_results : list of dict
-        One entry per tap: {"predictions": {model_key: label}, "log_mel": np.ndarray}
-    models_selected : list of str
-        Model keys that were run.
-    """
+
     total_taps = len(tap_results)
+     # Check if the user is in multiple mode
     is_multiple_mode = st.session_state.get("single_radio") is None or on_multiple_mode
 
     # ════════════════════════════════════════════════════════════════════════
@@ -165,16 +159,15 @@ def show_result(tap_results: list, models_selected: list):
         predictions = tap_results[0]["predictions"]
         log_mel     = tap_results[0]["log_mel"]
 
-        st.markdown(
-            "<h2 style='text-align:center; margin-bottom:4px;'>Multi-model Results</h2>",
-            unsafe_allow_html=True,
-        )
-        st.markdown(
-            "<h3 style='text-align:center; margin-top:16px; margin-bottom:12px;'>Egg Classification:</h3>",
-            unsafe_allow_html=True,
-        )
+
+        st.markdown("<h2 style='text-align: center; margin-bottom: 0;'>Multi-model Results</h2>", unsafe_allow_html=True)
+
+        st.markdown("<h3 style='text-align: center; margin-top: 20px; margin-bottom: 15px;'>Egg Classification:</h3>", unsafe_allow_html=True)
+
+        
 
         cols = st.columns(len(MODEL_DISPLAY_NAMES))
+
         for i, model_name in enumerate(MODEL_DISPLAY_NAMES):
             with cols[i]:
                 header_title = MODEL_DISPLAY_NAMES[model_name]
@@ -189,7 +182,7 @@ def show_result(tap_results: list, models_selected: list):
                     """,
                     unsafe_allow_html=True,
                 )
-
+ 
                 if model_name in predictions:
                     status_label  = predictions[model_name]
                     display_label = status_label
@@ -197,7 +190,7 @@ def show_result(tap_results: list, models_selected: list):
                 else:
                     display_label = "Unselected"
                     text_color    = "gray"
-
+ 
                 st.markdown(
                     f"""
                     <div style="border:2px solid black; height:90px; display:flex;
@@ -210,9 +203,10 @@ def show_result(tap_results: list, models_selected: list):
                     """,
                     unsafe_allow_html=True,
                 )
-
+ 
         st.write("### Acoustic Signature Analysis")
-        visualize_npy_spectrogram(log_mel, "tap_1")
+        fig = visualize_npy_spectrogram(log_mel, "tap_1")
+        st.pyplot(fig)
 
     # ════════════════════════════════════════════════════════════════════════
     # DEFAULT MODE  (1 model, 1–5 taps — summary at top, per-tap verdict)
@@ -282,7 +276,15 @@ def show_result(tap_results: list, models_selected: list):
                 st.divider()
 
     # ── Done button ──────────────────────────────────────────────────────────
-    if st.button("Done", key="done_action", use_container_width=True):
+    done_button = st.button(
+        "Done",
+        key="done_action",
+        use_container_width=True
+        # classes="w-fit mx-auto block bg-[#3772a5] text-white border-black px-6 mt-4"
+    )
+
+    if done_button:
+        # To clear the result from state and refresh to start over
         if "classification_result" in st.session_state:
             del st.session_state.classification_result
         st.rerun()
@@ -299,7 +301,7 @@ on_multiple_mode = st.toggle(
 )
 
 if on_multiple_mode:
-    st.info("Multi-model mode activated. Select at least 1 model.")
+    st.info("Multi-model mode activated. Select 1 or more models.")
 
 
 if "classification_result" not in st.session_state:
