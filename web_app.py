@@ -107,10 +107,10 @@ def clear_old_results():
 
 def _crack_summary_color(cracked_count: int, total_taps: int) -> str:
     """Return a CSS color string based on how many taps were cracked."""
-    if cracked_count <= 1:
-        return "#2ECC71"   # green  – 0-1 cracked
+    if cracked_count == 0:
+        return "#2ECC71"   # green  – 0 cracked
     elif cracked_count <= 3:
-        return "#E67E22"   # orange – 2-3 cracked
+        return "#E67E22"   # orange – 1-3 cracked
     else:
         return "#FF4B4B"   # red    – 4-5 cracked
 
@@ -223,6 +223,16 @@ def show_result(tap_results: list, models_selected: list):
             "<h2 style='text-align:center; margin-bottom:4px;'>Results</h2>",
             unsafe_allow_html=True,
         )
+
+        active_model_name = (
+            MODEL_DISPLAY_NAMES.get(models_selected[0], models_selected[0])
+            if models_selected else "Unknown Model"
+        )
+        st.markdown(
+            f"<p style='text-align:center; color:gray; margin-top:2px;'>Model: {active_model_name}</p>",
+            unsafe_allow_html=True,
+        )
+
         tap_word = "taps" if total_taps > 1 else "tap"
         cracked_tap_nums   = [str(i + 1) for i, td in enumerate(tap_results)
                               if "CRACKED" in td["predictions"].values()]
