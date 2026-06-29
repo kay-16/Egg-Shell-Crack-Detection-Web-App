@@ -224,7 +224,7 @@ def show_result(tap_results: list, models_selected: list):
             if "CRACKED" in td["predictions"].values()
         )
         overall_color = _crack_summary_color(taps_cracked, total_taps)
-
+ 
         st.markdown(
             "<h2 style='text-align:center; margin-bottom:4px;'>Results</h2>",
             unsafe_allow_html=True,
@@ -236,7 +236,7 @@ def show_result(tap_results: list, models_selected: list):
                               if "CRACKED" not in td["predictions"].values()]
         cracked_str   = ", ".join(f"Tap {n}" for n in cracked_tap_nums)   or "None"
         uncracked_str = ", ".join(f"Tap {n}" for n in uncracked_tap_nums) or "None"
-
+ 
         summary_html = (
             f"<div style=\"text-align:center; padding:8px 0 2px 0;\">"
             f"<span style=\"font-size:26px; font-weight:bold; color:{overall_color};\">"
@@ -251,18 +251,18 @@ def show_result(tap_results: list, models_selected: list):
             f"</div>"
         )
         st.markdown(summary_html, unsafe_allow_html=True)
-
+ 
         st.divider()
-
+ 
         # Per-tap breakdown
         for tap_idx, tap_data in enumerate(tap_results, start=1):
             predictions = tap_data["predictions"]
             log_mel     = tap_data["log_mel"]
-
+ 
             # Single model → one result value
             res   = next(iter(predictions.values()), "—")
             color = "#FF4B4B" if res == "CRACKED" else "#2ECC71"
-
+ 
             st.markdown(
                 f"""
                 <div style="display:flex; align-items:baseline; gap:12px;
@@ -273,10 +273,11 @@ def show_result(tap_results: list, models_selected: list):
                 """,
                 unsafe_allow_html=True,
             )
-
+ 
             st.write(f"##### Acoustic Signature – Tap {tap_idx}")
-            visualize_npy_spectrogram(log_mel, f"tap_{tap_idx}")
-
+            fig = visualize_npy_spectrogram(log_mel, f"tap_{tap_idx}")
+            st.pyplot(fig)
+ 
             if tap_idx < total_taps:
                 st.divider()
 
@@ -393,34 +394,35 @@ if "classification_result" not in st.session_state:
                     st.warning("Choose at least one model before proceeding", icon="⚠️")
                 else:
                     tap_results = []
+                    tap_status = st.empty()
 
                     with st.spinner(
                         f"Running {num_taps} tap(s) — analysing for cracks...",
                         show_time=True,
                     ):
                         for tap_idx in range(1, num_taps + 1):
-                            st.write(f"Tap {tap_idx} of {num_taps}…")
-
+                            tap_status.write(f"Tap {tap_idx} of {num_taps}…")
+ 
                             try:
                                 # Trigger hardware and get cleaned audio + log-mel
                                 clean_file, log_mel = trigger_hardware(tap_index=tap_idx)
-
+ 
                                 # Run every selected model on this tap's audio
                                 predictions, _ = _run_models_on_audio(
                                     clean_file, models_selected
                                 )
-
+ 
                                 tap_results.append(
                                     {"predictions": predictions, "log_mel": log_mel}
                                 )
-
+ 
                             except Exception as e:
                                 st.error(f"Tap {tap_idx} failed: {e}")
                                 # Append a placeholder so tap numbering stays consistent
                                 tap_results.append(
                                     {"predictions": {}, "log_mel": None}
                                 )
-
+ 
                             # Brief pause between taps so the Arduino can reset
                             if tap_idx < num_taps:
                                 time.sleep(1)
