@@ -273,8 +273,20 @@ def show_result(tap_results: list, models_selected: list):
                 unsafe_allow_html=True,
             )
             st.write("##### Acoustic Signature")
-            fig = visualize_npy_spectrogram(log_mel, "tap_1")
-            st.pyplot(fig)
+            import matplotlib.pyplot as plt
+            import librosa.display
+            fig, ax = plt.subplots(figsize=(5, 3))
+            img = librosa.display.specshow(
+                log_mel, sr=44100, hop_length=512,
+                x_axis="time", y_axis="mel", ax=ax
+            )
+            fig.colorbar(img, ax=ax, format="%+2.0f dB")
+            ax.set_title("")
+            plt.tight_layout(pad=0.3)
+            _, center, _ = st.columns([0.5, 3, 0.5])
+            with center:
+                st.pyplot(fig)
+            plt.close(fig)
 
         else:
             import matplotlib.pyplot as plt
@@ -392,6 +404,7 @@ if "classification_result" not in st.session_state:
                     "uploader",
                     type=["mp3", "wav", "ogg"],
                     label_visibility="collapsed",
+                    key=f"file_uploader_{st.session_state.get('_file_uploader_key', 0)}",
                 )
 
                 if audio_file is None:
@@ -406,9 +419,16 @@ if "classification_result" not in st.session_state:
                             f"<p style='text-align:center; color:#3772a5;'>{audio_file.name}</p>",
                             unsafe_allow_html=True,
                         )
+                        # Remove button sits right below the waveform icon
+                        if sub2.button("✕ Remove audio", key="remove_audio"):
+                            st.session_state["_file_uploader_key"] = st.session_state.get("_file_uploader_key", 0) + 1
+                            st.rerun()
 
                 if audio_file is not None:
                     st.audio(audio_file)
+
+        # Determine mode: upload mode if a file is present, tap mode otherwise
+        upload_mode = audio_file is not None
 
         # ── RIGHT: model selection + tap count + button ──────────────────────
         with col_right:
@@ -421,8 +441,8 @@ if "classification_result" not in st.session_state:
                 "shufflenet_v2_audio",
             ]
 
-            # Tap count selector — only shown in default (single-model) mode
-            if not on_multiple_mode:
+            # Tap count — hidden in upload mode (always 1) and multi-model mode
+            if not on_multiple_mode and not upload_mode:
                 num_taps = st.number_input(
                     "Number of taps (1–5):",
                     min_value=1,
@@ -432,7 +452,7 @@ if "classification_result" not in st.session_state:
                     key="num_taps_input",
                 )
             else:
-                num_taps = 1  # multi-model mode always does a single tap
+                num_taps = 1  # upload mode and multi-model mode always run 1
 
             # ── Model selection ──────────────────────────────────────────────
             if on_multiple_mode:
@@ -460,40 +480,62 @@ if "classification_result" not in st.session_state:
                 )
                 models_selected = [model_selected_btn] if model_selected_btn else []
 
-            # ── Tap button ───────────────────────────────────────────────────
-            hardware_btn = st.button("Tap", key="auto_hardware_action")
+            # ── Action button: "Detect" for upload mode, "Tap" for hardware ──
+            btn_label = "Detect" if upload_mode else "Tap"
+            action_btn = st.button(btn_label, key="auto_hardware_action")
 
-            if hardware_btn:
+            if action_btn:
                 if not models_selected:
                     st.warning("Choose at least one model before proceeding", icon="⚠️")
                 else:
                     tap_results = []
-                    tap_status = st.empty()
 
-                    with st.spinner("Analysing for cracks...", show_time=True):
-                        for tap_idx in range(1, num_taps + 1):
-                            tap_status.write(f"Tap {tap_idx} of {num_taps}…")
-
+                    if upload_mode:
+                        # ── Upload mode: run inference directly on the file ───
+                        with st.spinner("Analysing audio for cracks...", show_time=True):
                             try:
-                                clean_file, log_mel = trigger_hardware(tap_index=tap_idx)
-
-                                predictions, _ = _run_models_on_audio(
-                                    clean_file, models_selected
+                                predictions, log_mel = _run_models_on_audio(
+                                    audio_file, models_selected
                                 )
-
                                 tap_results.append(
                                     {"predictions": predictions, "log_mel": log_mel}
                                 )
-
                             except Exception as e:
-                                st.error(f"Tap {tap_idx} failed: {e}")
-                                tap_results.append(
-                                    {"predictions": {}, "log_mel": None}
-                                )
+                                st.error(f"Detection failed: {e}")
 
-                            if tap_idx < num_taps:
-                                time.sleep(1)
+                        if tap_results:
+                            st.success("Detection complete!")
+                            st.session_state.classification_result = tap_results
+                            show_result(tap_results, models_selected)
 
-                    st.success(f"All {num_taps} tap(s) complete!")
-                    st.session_state.classification_result = tap_results
-                    show_result(tap_results, models_selected)
+                    else:
+                        # ── Tap mode: trigger hardware N times ───────────────
+                        tap_status = st.empty()
+
+                        with st.spinner("Analysing for cracks...", show_time=True):
+                            for tap_idx in range(1, num_taps + 1):
+                                tap_status.write(f"Tap {tap_idx} of {num_taps}…")
+
+                                try:
+                                    clean_file, log_mel = trigger_hardware(tap_index=tap_idx)
+
+                                    predictions, _ = _run_models_on_audio(
+                                        clean_file, models_selected
+                                    )
+
+                                    tap_results.append(
+                                        {"predictions": predictions, "log_mel": log_mel}
+                                    )
+
+                                except Exception as e:
+                                    st.error(f"Tap {tap_idx} failed: {e}")
+                                    tap_results.append(
+                                        {"predictions": {}, "log_mel": None}
+                                    )
+
+                                if tap_idx < num_taps:
+                                    time.sleep(1)
+
+                        st.success(f"All {num_taps} tap(s) complete!")
+                        st.session_state.classification_result = tap_results
+                        show_result(tap_results, models_selected)
