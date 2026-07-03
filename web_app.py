@@ -31,14 +31,11 @@ MODEL_DISPLAY_NAMES = {
 # ---------------------------------------------------------------------------
 st.markdown("""
     <style>
-        /* 1. Hide the default 'Drag and drop file here' text and layout metadata */
         [data-testid="stFileUploaderDropzone"] > div > span,
         [data-testid="stFileUploaderDropzone"] div div,
         [data-testid="stFileUploaderFileName"] {
             display: none !important;
         }
-        
-        /* 2. Configure the dropzone container layout */
         [data-testid="stFileUploaderDropzone"] {
             display: flex !important;
             justify-content: center !important;
@@ -48,34 +45,26 @@ st.markdown("""
             background-color: transparent !important;
             padding: 0 !important;
         }
-
-        /* 3. Style the upload button */
         [data-testid="stFileUploaderDropzone"] button {
             background-color: #3772a5 !important;
             color: white !important;
-            border: 1px solid #000000 !important; 
+            border: 1px solid #000000 !important;
             padding: 8px 20px !important;
             margin: 0 auto !important;
             display: block !important;
             font-size: 0 !important;
             border-radius: 4px !important;
         }
-            
-        /* 4. Force our custom text onto the button face */
         [data-testid="stFileUploaderDropzone"] button::after {
             content: "Upload audio file" !important;
             display: block !important;
-            font-size: 16px !important; 
+            font-size: 16px !important;
             line-height: normal !important;
             color: white !important;
         }
-
-        /* 5. Hide the interior default text inside the button */
         [data-testid="stFileUploaderDropzone"] button * {
             display: none !important;
         }
-
-        /* 6. Custom styling for the green Detect Cracks / Tap button */
         div.stButton button {
             background-color: #7bc040 !important;
             color: white !important;
@@ -86,9 +75,7 @@ st.markdown("""
             width: fit-content !important;
             margin: 0 auto !important;
             display: block !important;
-        }     
-            
-        /* 7. Force all native bordered containers to render a solid black outline */
+        }
         div[data-testid="stContainer"] {
             border: 1px solid #000000 !important;
         }
@@ -107,18 +94,18 @@ def clear_old_results():
 
 def _crack_summary_color(cracked_count: int, total_taps: int) -> str:
     """Return a CSS color string based on how many taps were cracked."""
-    if cracked_count == 0:
-        return "#2ECC71"   # green  – 0 cracked
+    if cracked_count <= 1:
+        return "#2ECC71"   # green  – 0-1 cracked
     elif cracked_count <= 3:
-        return "#E67E22"   # orange – 1-3 cracked
+        return "#E67E22"   # orange – 2-3 cracked
     else:
         return "#FF4B4B"   # red    – 4-5 cracked
 
 
-def _run_models_on_audio(audio_input, models_selected: list) -> dict:
+def _run_models_on_audio(audio_input, models_selected: list):
     """
-    Pre-process *audio_input* (file-like or path) and run every selected model.
-    Returns {model_key: "CRACKED"|"UNCRACKED"}.
+    Pre-process audio_input and run every selected model.
+    Returns (predictions_dict, log_mel).
     """
     processed_data, log_mel = preprocess_audio(audio_input)
     predictions = {}
@@ -127,10 +114,10 @@ def _run_models_on_audio(audio_input, models_selected: list) -> dict:
         try:
             selected_path = MODEL_PATHS[model_key_str]
 
-            if   "regnet"      in selected_path.lower(): model_key = "regnet_y"
+            if   "regnet"       in selected_path.lower(): model_key = "regnet_y"
             elif "efficientnet" in selected_path.lower(): model_key = "efficientnet_b0"
-            elif "mobilenet"   in selected_path.lower(): model_key = "mobilenet_v3"
-            elif "shufflenet"  in selected_path.lower(): model_key = "shufflenet_v2"
+            elif "mobilenet"    in selected_path.lower(): model_key = "mobilenet_v3"
+            elif "shufflenet"   in selected_path.lower(): model_key = "shufflenet_v2"
 
             predictions[model_key_str] = get_prediction(
                 selected_path, processed_data, model_key
@@ -145,11 +132,17 @@ def _run_models_on_audio(audio_input, models_selected: list) -> dict:
 # Result dialog
 # ---------------------------------------------------------------------------
 
-@st.dialog("Results")
+@st.dialog("Results", width="large")
 def show_result(tap_results: list, models_selected: list):
-
+    """
+    Parameters
+    ----------
+    tap_results : list of dict
+        One entry per tap: {"predictions": {model_key: label}, "log_mel": np.ndarray}
+    models_selected : list of str
+        Model keys that were run.
+    """
     total_taps = len(tap_results)
-     # Check if the user is in multiple mode
     is_multiple_mode = st.session_state.get("single_radio") is None or on_multiple_mode
 
     # ════════════════════════════════════════════════════════════════════════
@@ -159,15 +152,21 @@ def show_result(tap_results: list, models_selected: list):
         predictions = tap_results[0]["predictions"]
         log_mel     = tap_results[0]["log_mel"]
 
-
-        st.markdown("<h2 style='text-align: center; margin-bottom: 0;'>Multi-model Results</h2>", unsafe_allow_html=True)
-
-        st.markdown("<h3 style='text-align: center; margin-top: 20px; margin-bottom: 15px;'>Egg Classification:</h3>", unsafe_allow_html=True)
-
-        
+        st.markdown(
+            "<h2 style='text-align:center; margin-bottom:4px;'>Multi-model Results</h2>",
+            unsafe_allow_html=True,
+        )
+        model_names_str = ", ".join(MODEL_DISPLAY_NAMES.get(m, m) for m in models_selected)
+        st.markdown(
+            f"<p style='text-align:center; color:gray; margin-top:2px;'>Models: {model_names_str}</p>",
+            unsafe_allow_html=True,
+        )
+        st.markdown(
+            "<h3 style='text-align:center; margin-top:16px; margin-bottom:12px;'>Egg Classification:</h3>",
+            unsafe_allow_html=True,
+        )
 
         cols = st.columns(len(MODEL_DISPLAY_NAMES))
-
         for i, model_name in enumerate(MODEL_DISPLAY_NAMES):
             with cols[i]:
                 header_title = MODEL_DISPLAY_NAMES[model_name]
@@ -182,7 +181,7 @@ def show_result(tap_results: list, models_selected: list):
                     """,
                     unsafe_allow_html=True,
                 )
- 
+
                 if model_name in predictions:
                     status_label  = predictions[model_name]
                     display_label = status_label
@@ -190,7 +189,7 @@ def show_result(tap_results: list, models_selected: list):
                 else:
                     display_label = "Unselected"
                     text_color    = "gray"
- 
+
                 st.markdown(
                     f"""
                     <div style="border:2px solid black; height:90px; display:flex;
@@ -203,7 +202,7 @@ def show_result(tap_results: list, models_selected: list):
                     """,
                     unsafe_allow_html=True,
                 )
- 
+
         st.write("### Acoustic Signature Analysis")
         fig = visualize_npy_spectrogram(log_mel, "tap_1")
         st.pyplot(fig)
@@ -212,18 +211,16 @@ def show_result(tap_results: list, models_selected: list):
     # DEFAULT MODE  (1 model, 1–5 taps — summary at top, per-tap verdict)
     # ════════════════════════════════════════════════════════════════════════
     else:
-        # Overall summary — count taps where the single model said CRACKED
         taps_cracked  = sum(
             1 for td in tap_results
             if "CRACKED" in td["predictions"].values()
         )
         overall_color = _crack_summary_color(taps_cracked, total_taps)
- 
+
         st.markdown(
             "<h2 style='text-align:center; margin-bottom:4px;'>Results</h2>",
             unsafe_allow_html=True,
         )
-
         active_model_name = (
             MODEL_DISPLAY_NAMES.get(models_selected[0], models_selected[0])
             if models_selected else "Unknown Model"
@@ -240,7 +237,7 @@ def show_result(tap_results: list, models_selected: list):
                               if "CRACKED" not in td["predictions"].values()]
         cracked_str   = ", ".join(f"Tap {n}" for n in cracked_tap_nums)   or "None"
         uncracked_str = ", ".join(f"Tap {n}" for n in uncracked_tap_nums) or "None"
- 
+
         summary_html = (
             f"<div style=\"text-align:center; padding:8px 0 2px 0;\">"
             f"<span style=\"font-size:26px; font-weight:bold; color:{overall_color};\">"
@@ -255,46 +252,111 @@ def show_result(tap_results: list, models_selected: list):
             f"</div>"
         )
         st.markdown(summary_html, unsafe_allow_html=True)
- 
+
         st.divider()
- 
-        # Per-tap breakdown
-        for tap_idx, tap_data in enumerate(tap_results, start=1):
-            predictions = tap_data["predictions"]
-            log_mel     = tap_data["log_mel"]
- 
-            # Single model → one result value
+
+        # ── Horizontal results table (one column per tap) ──────────────────
+        if total_taps == 1:
+            # Single tap: keep it simple, no table needed
+            predictions = tap_results[0]["predictions"]
+            log_mel     = tap_results[0]["log_mel"]
             res   = next(iter(predictions.values()), "—")
             color = "#FF4B4B" if res == "CRACKED" else "#2ECC71"
- 
             st.markdown(
                 f"""
                 <div style="display:flex; align-items:baseline; gap:12px;
                             margin-top:18px; margin-bottom:6px;">
-                    <h3 style="margin:0;">Tap {tap_idx}</h3>
+                    <h3 style="margin:0;">Tap 1</h3>
                     <span style="font-size:18px; font-weight:bold; color:{color};">{res}</span>
                 </div>
                 """,
                 unsafe_allow_html=True,
             )
- 
-            st.write(f"##### Acoustic Signature – Tap {tap_idx}")
-            fig = visualize_npy_spectrogram(log_mel, f"tap_{tap_idx}")
+            st.write("##### Acoustic Signature")
+            fig = visualize_npy_spectrogram(log_mel, "tap_1")
             st.pyplot(fig)
- 
-            if tap_idx < total_taps:
-                st.divider()
+
+        else:
+            import matplotlib.pyplot as plt
+            import librosa.display
+            import io, base64
+
+            # Figsize scales down as tap count grows
+            fig_w = {2: 4.5, 3: 3.5, 4: 2.8, 5: 2.2}.get(total_taps, 4.5)
+            fig_h = fig_w * 0.65
+
+            # Pre-render all spectrograms to base64 PNGs
+            spec_b64 = []
+            for tap_data in tap_results:
+                log_mel = tap_data["log_mel"]
+                if log_mel is not None:
+                    fig, ax = plt.subplots(figsize=(fig_w, fig_h))
+                    img = librosa.display.specshow(
+                        log_mel, sr=44100, hop_length=512,
+                        x_axis="time", y_axis="mel", ax=ax
+                    )
+                    fig.colorbar(img, ax=ax, format="%+2.0f dB")
+                    ax.set_title("")
+                    plt.tight_layout(pad=0.3)
+                    buf = io.BytesIO()
+                    fig.savefig(buf, format="png", dpi=110, bbox_inches="tight")
+                    plt.close(fig)
+                    buf.seek(0)
+                    spec_b64.append(base64.b64encode(buf.read()).decode())
+                else:
+                    spec_b64.append(None)
+
+            # Build unified 3-row table: header | result | spectrogram
+            col_w = f"{100 // total_taps}%"
+
+            header_cells = "".join(
+                f"<th style='background-color:black; color:white; text-align:center; "
+                f"padding:6px 4px; font-size:12px; font-weight:bold; "
+                f"border:1px solid black; width:{col_w};'>Tap {i+1}</th>"
+                for i in range(total_taps)
+            )
+
+            result_cells = ""
+            for td in tap_results:
+                res   = next(iter(td["predictions"].values()), "—")
+                bg    = "#FFF0F0" if res == "CRACKED" else "#F0FFF4"
+                color = "#FF4B4B" if res == "CRACKED" else "#2ECC71"
+                result_cells += (
+                    f"<td style='border:2px solid black; text-align:center; "
+                    f"padding:8px 4px; background-color:{bg};'>"
+                    f"<span style='color:{color}; font-weight:bold; font-size:13px;'>{res}</span>"
+                    f"</td>"
+                )
+
+            spec_cells = ""
+            for b64 in spec_b64:
+                if b64:
+                    spec_cells += (
+                        f"<td style='border:2px solid black; text-align:center; "
+                        f"padding:4px; background-color:white;'>"
+                        f"<img src='data:image/png;base64,{b64}' "
+                        f"style='width:100%; height:auto; display:block;'/>"
+                        f"</td>"
+                    )
+                else:
+                    spec_cells += (
+                        f"<td style='border:2px solid black; text-align:center; "
+                        f"color:gray; padding:8px;'>No data</td>"
+                    )
+
+            table_html = (
+                f"<table style='border-collapse:collapse; width:100%; margin-top:14px; table-layout:fixed;'>"
+                f"<thead><tr>{header_cells}</tr></thead>"
+                f"<tbody>"
+                f"<tr>{result_cells}</tr>"
+                f"<tr>{spec_cells}</tr>"
+                f"</tbody>"
+                f"</table>"
+            )
+            st.markdown(table_html, unsafe_allow_html=True)
 
     # ── Done button ──────────────────────────────────────────────────────────
-    done_button = st.button(
-        "Done",
-        key="done_action",
-        use_container_width=True
-        # classes="w-fit mx-auto block bg-[#3772a5] text-white border-black px-6 mt-4"
-    )
-
-    if done_button:
-        # To clear the result from state and refresh to start over
+    if st.button("Done", key="done_action", use_container_width=True):
         if "classification_result" in st.session_state:
             del st.session_state.classification_result
         st.rerun()
@@ -311,7 +373,7 @@ on_multiple_mode = st.toggle(
 )
 
 if on_multiple_mode:
-    st.info("Multi-model mode activated. Select 1 or more models.")
+    st.info("Multi-model mode activated. Select at least 1 model.")
 
 
 if "classification_result" not in st.session_state:
@@ -408,34 +470,27 @@ if "classification_result" not in st.session_state:
                     tap_results = []
                     tap_status = st.empty()
 
-                    with st.spinner(
-                        f"Running {num_taps} tap(s) — analysing for cracks...",
-                        show_time=True,
-                    ):
+                    with st.spinner("Analysing for cracks...", show_time=True):
                         for tap_idx in range(1, num_taps + 1):
                             tap_status.write(f"Tap {tap_idx} of {num_taps}…")
- 
+
                             try:
-                                # Trigger hardware and get cleaned audio + log-mel
                                 clean_file, log_mel = trigger_hardware(tap_index=tap_idx)
- 
-                                # Run every selected model on this tap's audio
+
                                 predictions, _ = _run_models_on_audio(
                                     clean_file, models_selected
                                 )
- 
+
                                 tap_results.append(
                                     {"predictions": predictions, "log_mel": log_mel}
                                 )
- 
+
                             except Exception as e:
                                 st.error(f"Tap {tap_idx} failed: {e}")
-                                # Append a placeholder so tap numbering stays consistent
                                 tap_results.append(
                                     {"predictions": {}, "log_mel": None}
                                 )
- 
-                            # Brief pause between taps so the Arduino can reset
+
                             if tap_idx < num_taps:
                                 time.sleep(1)
 
