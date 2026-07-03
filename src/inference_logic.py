@@ -5,35 +5,46 @@ import librosa
 import numpy as np
 
 def get_model(model_name, num_classes=2, pretrained=True):
-    # 'DEFAULT' fetches the best available weights (IMAGENET1K_V1 or V2)
+    # 'DEFAULT' fetches the best available weights
     weights = 'DEFAULT' if pretrained else None
         
     if model_name == 'mobilenet_v2':
         model = models.mobilenet_v2(weights=weights)
-        # MobileNetV2 classifier: (0): Dropout, (1): Linear
+        # MobileNetV2 classifier is a Sequential block: (0): Dropout(p=0.2), (1): Linear
+        # Replacing index 1 keeps the structure intact.
         model.classifier[1] = nn.Linear(model.classifier[1].in_features, num_classes)
     
     elif model_name == 'mobilenet_v3':
-        # FIX: Must specify 'large' or 'small'. Defaulting to large.
         model = models.mobilenet_v3_large(weights=weights)
-        # FIX: MobileNetV3 classifier is: Linear -> Hardswish -> Dropout -> Linear
-        # The final layer is at index 3 (or -1)
+        # MobileNetV3 classifier is: Linear -> Hardswish -> Dropout -> Linear
+        # Replacing the final linear layer at index 3 (or -1) keeps keys intact.
         in_features = model.classifier[-1].in_features
         model.classifier[-1] = nn.Linear(in_features, num_classes)
 
     elif model_name == 'shufflenet_v2':
         model = models.shufflenet_v2_x1_0(weights=weights)
-        model.fc = nn.Linear(model.fc.in_features, num_classes)
+        # FIX: ShuffleNet originally only has a single 'fc' layer. 
+        # To include dropout, it must be wrapped in a Sequential block to match your saved weights.
+        in_features = model.fc.in_features
+        model.fc = nn.Sequential(
+            nn.Dropout(p=0.5),  # Adjust p to match your training dropout rate
+            nn.Linear(in_features, num_classes)
+        )
         
     elif model_name == 'efficientnet_b0':
         model = models.efficientnet_b0(weights=weights)
-        # EfficientNet classifier: (0): Dropout, (1): Linear
+        # EfficientNet classifier is a Sequential block: (0): Dropout(p=0.2), (1): Linear
         model.classifier[1] = nn.Linear(model.classifier[1].in_features, num_classes)
 
     elif model_name == 'regnet_y':
         model = models.regnet_y_800mf(weights=weights)
-        # FIX: RegNet uses 'fc', not 'classifier'
-        model.fc = nn.Linear(model.fc.in_features, num_classes)
+        # FIX: RegNet originally only has a single 'fc' linear layer.
+        # If you added dropout during training, it also needs to be a Sequential block.
+        in_features = model.fc.in_features
+        model.fc = nn.Sequential(
+            nn.Dropout(p=0.5),  # Adjust p to match your training dropout rate
+            nn.Linear(in_features, num_classes)
+        )
         
     else:
         raise ValueError(f"Model {model_name} not supported.")
